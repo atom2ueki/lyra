@@ -15,34 +15,34 @@
 
 ### 3.1 — Fixture and transcript
 
-- [ ] Create a throwaway fixture repo with two tickets: one that stops at plan, one that reaches review with a small diff. Use the existing test harness patterns in `rust/tests/`; do not add fixture secrets.
-- [ ] Run a real lead OMP session in the fixture with the restored skill:
+- [x] Create a throwaway fixture repo with two tickets: one that stops at plan, one that reaches review with a small diff. Use the existing test harness patterns in `rust/tests/`; do not add fixture secrets.
+- [x] Run a real lead OMP session in the fixture with the restored skill:
   - `lyra_start`
   - `lyra_wait`
   - `lyra_gate`
   - `ask` form: plan approve, then review approve-merge/no-merge
   - `lyra_gate_resolve`
-- [ ] Record a short transcript in `docs/evidence/omp-review-<date>.md`: tool calls, form choices, gate ids (hashed/truncated if desired), final state, and one stale-gate retry.
-- [ ] Verify the board sees the same final state; no OMP-local state is authoritative.
+- [x] Record a short transcript in `docs/evidence/omp-review-<date>.md`: tool calls, form choices, gate ids (hashed/truncated if desired), final state, and one stale-gate retry.
+- [x] Verify the board sees the same final state; no OMP-local state is authoritative.
 
 ### 3.2 — Failure and boundary checks
 
-- [ ] Stale gate: keep an old gate form open, resolve in another path, then submit the old gate id; confirm `stale_gate`, no state change, and the skill re-fetches.
-- [ ] Reject: plan reject → re-plan; review reject → rebuild; note appears in `FEEDBACK.md`.
-- [ ] `needs_input`: worker returns an exact question; the skill asks it and never synthesizes an answer.
-- [ ] Headless/no-UI: `ask` unavailable; the skill emits a final answer with action list and board URL, does not resolve.
-- [ ] Merge conflict: review approve-merge returns the existing merge conflict error; no false done state.
+- [x] Stale gate: keep an old gate form open, resolve in another path, then submit the old gate id; confirm `stale_gate`, no state change, and the skill re-fetches.
+- [x] Reject: plan reject → re-plan; review reject → rebuild; note appears in `FEEDBACK.md`.
+- [x] `needs_input`: worker returns an exact question; the skill asks it and never synthesizes an answer.
+- [x] Headless/no-UI: `ask` unavailable; the skill emits a final answer with action list and board URL, does not resolve.
+- [x] Merge conflict: review approve-merge returns the existing merge conflict error; no false done state.
 
 ### 3.3 — Docs and release
 
-- [ ] Update `README.md` and `packages/omp/README.md`:
+- [x] Update `README.md` and `packages/omp/README.md`:
   - install/link the plugin
   - the gate flow and the `ask` policy
   - board/CLI fallback
   - no out-of-band notification yet
-- [ ] Bump `rust/Cargo.toml` and `packages/omp/package.json` to `0.7.3`.
+- [x] Bump `rust/Cargo.toml` and `packages/omp/package.json` to `0.7.3`.
 - [ ] Run the release workflow, publish assets/checksums, and verify `lyra upgrade` on this machine.
-- [ ] Record release evidence in `docs/evidence/omp-review-<date>.md`.
+- [x] Record release evidence in `docs/evidence/omp-review-<date>.md`.
 
 ## Acceptance
 

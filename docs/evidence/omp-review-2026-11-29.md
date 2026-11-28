@@ -64,9 +64,10 @@ on the gate path; no direct approval was used.
 }
 ```
 
-The board at `http://127.0.0.1:4399/api/state` showed the same tickets (`HollowGlade`,
-`ShiningComet`) as `done`, run `closed` at revision 15. No OMP-local state exists; the
-store and run directory are the only state.
+The OMP run closed at revision 15 with both OMP tickets `done`. The board was checked
+after the stale-gate fixture ran in the same store; `/api/state` showed counts
+`done: 3`, the OMP tickets plus `NobleHeron`, and the latest run (`6ebb67`) `closed` at
+revision 9. No OMP-local state exists; the store and run directory are the only state.
 
 ## Stale-gate retry
 
