@@ -16,30 +16,30 @@
 
 ### 2.1 — Restore and modernize `packages/omp`
 
-- [ ] Recreate `packages/omp` from `bbafc39^` (`package.json`, `extension/lyra.mjs`, `lib/lyra-cli.mjs`, `lib/lyra-tools.mjs`, `skills/lyra/`), then update the CLI calls to current commands (`start`, `wait`, `stop`, `close`; no `conduct`).
-- [ ] Keep the package `private: true`; version it with Lyra; package manifest exposes the extension.
-- [ ] Fix the installed symlink/README so `omp plugin` can load the package from the repo; do not vendor a second copy.
-- [ ] Register read tools with `approval: "read"` and write tools with `"write"`; no tool accepts an arbitrary `args: string[]`.
-- [ ] Keep `/lyra` as a human/debug command; agents use typed tools.
+- [x] Recreate `packages/omp` from `bbafc39^` (`package.json`, `extension/lyra.mjs`, `lib/lyra-cli.mjs`, `lib/lyra-tools.mjs`, `skills/lyra/`), then update the CLI calls to current commands (`start`, `wait`, `stop`, `close`; no `conduct`).
+- [x] Keep the package `private: true`; version it with Lyra; package manifest exposes the extension.
+- [x] Fix the installed symlink/README so `omp plugin` can load the package from the repo; do not vendor a second copy.
+- [x] Register read tools with `approval: "read"` and write tools with `"write"`; no tool accepts an arbitrary `args: string[]`.
+- [x] Keep `/lyra` as a human/debug command; agents use typed tools.
 
 ### 2.2 — Gate tools
 
-- [ ] `lyra_gate` (read):
+- [x] `lyra_gate` (read):
   - input: `ticketId`, optional `runId`, `cwd`
   - calls: `lyra gate show <ticket> --json [--run]`
   - returns a concise Markdown summary + deterministic `details` from `GateView`
   - no artifact contents; paths and `diffStat` only
-- [ ] `lyra_gate_resolve` (write):
+- [x] `lyra_gate_resolve` (write):
   - input: `ticketId`, `action` enum (`approve`, `approve-merge`, `approve-no-merge`, `reject`), `gateId`, optional `note`, optional `runId`, `cwd`
   - calls: `lyra gate resolve <ticket> --action <action> --gate-id <gateId> --json [--note] [--run]`
   - rejects `reject` without a non-empty note before invoking the CLI
   - maps `stale_gate` to an actionable error telling the agent to re-fetch, never resolve again automatically
-- [ ] `lyra_wait` summary must mention when a ticket is at a gate and which tool to call next; do not auto-open `ask` from a tool.
-- [ ] Add gate details to `lyra_status` when a run is active (gate count and ticket ids only).
+- [x] `lyra_wait` summary must mention when a ticket is at a gate and which tool to call next; do not auto-open `ask` from a tool.
+- [x] Add gate details to `lyra_status` when a run is active (gate count and ticket ids only).
 
 ### 2.3 — Review skill and `ask` form
 
-- [ ] Update `packages/omp/skills/lyra/SKILL.md` with a deterministic workflow:
+- [x] Update `packages/omp/skills/lyra/SKILL.md` with a deterministic workflow:
   1. `lyra_wait` until gate/needs_input.
   2. On gate: call `lyra_gate`; build the `ask` form from its `details`.
   3. On plan gate: actions `approve|reject`.
@@ -48,17 +48,17 @@
   6. Call `lyra_gate_resolve` with the returned `gate_id` and action.
   7. On `stale_gate`: re-fetch and re-ask; never auto-approve.
   8. If `ask` is unavailable/headless: final answer with gate summary, action list, and board URL; do not resolve.
-- [ ] Add a reviewed HTML template in the skill with:
+- [x] Add a reviewed HTML template in the skill with:
   - hidden `gate_id`
   - `p`/`table` summary: ticket, kind, attempt, diff stat
   - radio group `action`
   - `<textarea name="note">` for reject/optional note
   - no buttons, no scripts, no full diff
-- [ ] The skill must not call `lyra approve`/`lyra reject` directly; those remain human/debug commands.
+- [x] The skill must not call `lyra approve`/`lyra reject` directly; those remain human/debug commands.
 
 ### 2.4 — Tests
 
-- [ ] Restore `packages/omp/test/agent-tools.test.mjs` with a mock `lyra` executable and assert:
+- [x] Restore `packages/omp/test/agent-tools.test.mjs` with a mock `lyra` executable and assert:
   - no tool accepts `args`
   - read/write approval tiers
   - `lyra_gate` parses `GateView`
@@ -66,8 +66,8 @@
   - stale error maps to `isError` with `code: stale_gate` and does not retry
   - reject without note fails before calling the mock
   - aborting a wait kills the mock child (keep the old cancellation test)
-- [ ] Add a static skill test that the template contains `name="gate_id"`, `name="action"`, and values `approve-merge`/`approve-no-merge`/`reject`.
-- [ ] `cd packages/omp && npm test` passes.
+- [x] Add a static skill test that the template contains `name="gate_id"`, `name="action"`, and values `approve-merge`/`approve-no-merge`/`reject`.
+- [x] `cd packages/omp && npm test` passes.
 
 ## Acceptance
 

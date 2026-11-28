@@ -63,6 +63,8 @@ lyra status
 lyra start --max 2
 lyra serve --open
 lyra monitor --once
+lyra gate show QuietHarbor --json
+lyra gate resolve QuietHarbor --action approve-merge --gate-id <id>
 lyra approve QuietHarbor
 lyra reject QuietHarbor --note "keep the old cookie fallback"
 lyra wait --timeout-ms 30000
@@ -106,6 +108,20 @@ or rejected directly in the detail panel; the background monitor advances runnin
 second. `New ticket` creates a ticket from the board.
 
 <img src="docs/lyra-board.webp" alt="Lyra local board: sidebar, four-column board, and plan gate detail">
+
+## OMP adapter
+
+The typed lead-agent surface lives in `packages/omp`. It exposes status, tickets, start, wait,
+gate read/resolve, and run control; it never owns Lyra state.
+
+```sh
+cd packages/omp && npm test
+omp plugin link ./packages/omp
+```
+
+When `lyra_wait` reports a gate, the agent calls `lyra_gate`, asks the user with OMP's native
+`ask` form, then calls `lyra_gate_resolve` with the returned gate id. `lyra approve` / `lyra reject`
+remain human/debug commands.
 
 ## Worker contract
 
