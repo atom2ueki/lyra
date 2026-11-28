@@ -57,7 +57,7 @@ async function mockCli() {
 set -eu
 printf '%s\\n' "$*" >> "$MOCK_LOG"
 if [ "$1" = "--version" ]; then
-  if [ "\${MOCK_VERSION:-0.7.3}" = "0.7.2" ]; then printf 'lyra 0.7.2\\n'; else printf 'lyra 0.7.3\\n'; fi
+  if [ "\${MOCK_VERSION:-0.7.2}" = "0.7.1" ]; then printf 'lyra 0.7.1\\n'; else printf 'lyra 0.7.2\\n'; fi
   exit 0
 fi
 if [ "\${MOCK_MODE:-ok}" = "malformed" ]; then printf 'not-json\\n'; exit 0; fi
@@ -67,6 +67,10 @@ if [ "\${MOCK_MODE:-ok}" = "error" ]; then
 fi
 case "$1 $2" in
   "status --json")
+    if [ "\${MOCK_STATUS_ERRORS:-0}" = "1" ]; then
+      printf '%s\\n' '{"schemaVersion":1,"projectId":"p","graph":{"total":1,"todo":1,"in_progress":0,"done":0,"failed":0,"ready":[],"blocked":[],"errors":["T-001.acceptance: file not found: docs/missing.md"]},"run":null,"next":"blocked"}'
+      exit 1
+    fi
     printf '%s\\n' '{"schemaVersion":1,"projectId":"p","graph":{"total":1,"todo":1,"in_progress":0,"done":0,"failed":0,"ready":[{"id":"T-001","subject":"One","status":"todo","priority":2,"blockedBy":[],"ready":true,"attempts":0}],"blocked":[],"errors":[]},"run":null,"next":"start"}'
     ;;
   "tickets list")
@@ -98,6 +102,9 @@ case "$1 $2" in
   "report --run")
     printf '%s\\n' '{"runId":"run-1","status":"running","revision":2,"tickets":[]}'
     ;;
+  "gate --help")
+    exit 0
+    ;;
   "gate show")
     if [ "\${MOCK_GATE_STALE:-0}" = "1" ]; then
       printf '%s\\n' '{"ok":false,"error":{"code":"stale_gate","message":"gate changed"}}'
@@ -123,7 +130,7 @@ esac
   return { dir, bin, log, stdin };
 }
 
-async function setup({ version = "0.7.3" } = {}) {
+async function setup({ version = "0.7.2" } = {}) {
   const mock = await mockCli();
   process.env.LYRA_BIN = mock.bin;
   process.env.MOCK_LOG = mock.log;
@@ -351,7 +358,7 @@ test("CLI errors and malformed output become actionable tool failures", async ()
 });
 
 test("rejects a CLI that predates the agent contract", async () => {
-  const s = await setup({ version: "0.7.2" });
+  const s = await setup({ version: "0.7.1" });
   try {
     const old = await call(s.tools.get("lyra_status"), {});
     assert.equal(old.isError, true);
@@ -452,7 +459,10 @@ test("stale gate returns re-fetch guidance and does not retry", async () => {
     assert.equal(result.isError, true);
     assert.equal(result.details.code, "stale_gate");
     assert.match(result.details.next, /Call lyra_gate again/);
-    assert.equal((await readFile(s.log, "utf8")).trim().split("\n").length, 2);
+    const log = await readFile(s.log, "utf8");
+    assert.match(log, /gate --help/);
+    assert.match(log, /gate resolve/);
+    assert.equal(log.trim().split("\n").length, 3);
   } finally {
     delete process.env.MOCK_GATE_STALE;
     await rm(s.dir, { recursive: true, force: true });
@@ -467,4 +477,18 @@ test("skill template carries the gate id, actions, and no auto-resolution", asyn
   assert.match(skill, /value="approve-no-merge"/);
   assert.match(skill, /If `ask` is unavailable/);
   assert.match(skill, /Never retry the old id/);
+});
+
+test("status surfaces graph errors from a nonzero JSON status", async () => {
+  const s = await setup();
+  try {
+    process.env.MOCK_STATUS_ERRORS = "1";
+    const result = await call(s.tools.get("lyra_status"), {});
+    assert.equal(result.isError, undefined);
+    assert.match(result.content[0].text, /acceptance: file not found/);
+    assert.equal(result.details.errors.length, 1);
+  } finally {
+    delete process.env.MOCK_STATUS_ERRORS;
+    await rm(s.dir, { recursive: true, force: true });
+  }
 });

@@ -146,7 +146,10 @@ export function registerLyraTools(pi, client) {
     async execute(_id, params, signal, onUpdate, ctx) {
       try {
         const call = options(params, ctx, signal);
-        const status = await client.json(["status", "--json", "--concise"], call);
+        const status = await client.json(["status", "--json", "--concise"], {
+          ...call,
+          allowNonzero: true,
+        });
         if (params.runId) {
           status.run = await client.json(
             ["report", "--run", params.runId, "--json", "--concise"],
@@ -155,6 +158,7 @@ export function registerLyraTools(pi, client) {
         }
         const ready = status.graph?.ready ?? [];
         const blocked = status.graph?.blocked ?? [];
+        const errors = status.graph?.errors ?? [];
         const gates = (status.run?.tickets ?? []).filter((ticket) =>
           ["awaiting_plan", "awaiting_review"].includes(ticket.status),
         );
@@ -163,6 +167,7 @@ export function registerLyraTools(pi, client) {
           `Project ${status.projectId}: ${status.graph?.total ?? 0} tickets, ${ready.length} ready, ${blocked.length} blocked`,
           ready.length ? `Ready:\n${summarizeTickets(ready)}` : "Ready: none",
           summarizeRun(status.run),
+          errors.length ? `Graph errors: ${errors.map((error) => shorten(error, 200)).join("; ")}` : "",
           gates.length ? `Gates: ${gates.map((ticket) => ticket.id).join(", ")} — call lyra_gate` : "",
           `Next: ${next}`,
         ]
@@ -175,6 +180,7 @@ export function registerLyraTools(pi, client) {
           graph: status.graph,
           run: status.run,
           gates,
+          errors,
           next,
         });
       } catch (error) {
@@ -278,6 +284,7 @@ export function registerLyraTools(pi, client) {
             `Priority: ${ticket.priority}; blocked by: ${ticket.blockedBy?.length ? ticket.blockedBy.join(", ") : "none"}`,
             `Attempts: ${ticket.attempts ?? 0}`,
             ticket.lastError ? `Last error: ${shorten(ticket.lastError, 240)}` : "",
+            ticket.result ? `Result: ${shorten(JSON.stringify(ticket.result), 600)}` : "",
             `Prompt: ${shorten(ticket.prompt, 500)}`,
             ticket.acceptance ? `Acceptance: ${shorten(ticket.acceptance, 300)}` : "",
           ]
@@ -317,7 +324,7 @@ export function registerLyraTools(pi, client) {
             acceptance: z.string().optional(),
             plan: z.string().optional(),
             parent: z.string().optional(),
-            harness: z.string().describe("Harness that runs this ticket; see `lyra setup` for available ones."),
+            harness: z.string().optional().describe("Legacy optional field; 0.7 selects workers from lyra.toml."),
           }),
         )
         .describe("Tickets to create in one validated batch."),
@@ -487,6 +494,7 @@ export function registerLyraTools(pi, client) {
     approval: READ,
     async execute(_id, params, signal, onUpdate, ctx) {
       try {
+        await client.ensureGateSupport(options(params, ctx, signal));
         const args = ["gate", "show", params.ticketId, "--json"];
         if (params.runId) args.push("--run", params.runId);
         const gate = await client.json(args, options(params, ctx, signal));
@@ -536,6 +544,7 @@ export function registerLyraTools(pi, client) {
         );
       }
       try {
+        await client.ensureGateSupport(options(params, ctx, signal));
         const args = [
           "gate",
           "resolve",

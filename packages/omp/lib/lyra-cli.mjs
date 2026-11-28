@@ -7,7 +7,7 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_TIMEOUT_MS = 120_000;
 const MAX_OUTPUT_BYTES = 1_000_000;
 const KILL_GRACE_MS = 500;
-const MIN_VERSION = [0, 7, 3];
+const MIN_VERSION = [0, 7, 2];
 
 export class LyraCliError extends Error {
   constructor(code, message, options = {}) {
@@ -64,6 +64,7 @@ export class LyraClient {
   #bin;
   #env;
   #compat;
+  #gateCompat;
 
   constructor({ bin = process.env.LYRA_BIN?.trim() || "lyra", env = process.env } = {}) {
     this.#bin = bin;
@@ -97,6 +98,28 @@ export class LyraClient {
     return value;
   }
 
+  async ensureGateSupport(options = {}) {
+    if (!this.#gateCompat) {
+      this.#gateCompat = this.#run(["gate", "--help"], {
+        cwd: options.cwd,
+        signal: options.signal,
+        timeoutMs: 5_000,
+      })
+        .then(() => true)
+        .catch(() => {
+          throw new LyraCliError(
+            "gate_unavailable",
+            "This lyra binary does not support gate commands",
+            {
+              next: "Upgrade Lyra to a build with `lyra gate show/resolve`.",
+              exitCode: 1,
+            },
+          );
+        });
+    }
+    return this.#gateCompat;
+  }
+
   async ensureCompatible(options = {}) {
     if (!this.#compat) {
       this.#compat = this.#checkCompatibility(options).catch((error) => {
@@ -127,7 +150,7 @@ export class LyraClient {
     return result.stdout.trim();
   }
 
-  async #run(args, { cwd, input, signal, timeoutMs } = {}) {
+  async #run(args, { cwd, input, signal, timeoutMs, allowNonzero = false } = {}) {
     if (signal?.aborted) {
       throw new LyraCliError("aborted", "Lyra command was cancelled", {
         next: "The run remains recoverable; call lyra_status after reconnecting.",
@@ -246,6 +269,10 @@ export class LyraClient {
         }
         if (exitCode !== 0) {
           const envelope = parseJson(stdout);
+          if (allowNonzero && envelope && envelope.error === undefined) {
+            finish(undefined, { code: exitCode, stdout, stderr });
+            return;
+          }
           const error = envelope?.error;
           finish(
             new LyraCliError(

@@ -39,23 +39,40 @@ extension. The `lyra` CLI owns the ticket store, claims, worktrees, panes, and r
    run id. Report the run id, final status, completed tickets, and any kept worktree or blocker.
    Done when the user has the final evidence and the run is closed or deliberately left open.
 
-## Gate form template
+## Gate form templates
 
 Use `ask` only with the values from `lyra_gate`. Do not invent a gate id or action.
+
+Plan gate:
 
 ```html
 <form>
   <input type="hidden" name="gate_id" value="GATE_ID">
   <p><b>TICKET_ID — SUBJECT</b></p>
-  <p>Kind: plan|review · attempt N · diff: X files, +Y/−Z</p>
+  <p>Plan gate · attempt N</p>
   <fieldset>
     <legend>Decision</legend>
     <label><input type="radio" name="action" value="approve" checked> Approve plan</label>
     <label><input type="radio" name="action" value="reject"> Reject plan</label>
-    <!-- review gate uses: -->
-    <!-- <label><input type="radio" name="action" value="approve-merge" checked> Approve & merge</label> -->
-    <!-- <label><input type="radio" name="action" value="approve-no-merge"> Approve without merge</label> -->
-    <!-- <label><input type="radio" name="action" value="reject"> Reject changes</label> -->
+  </fieldset>
+  <label>Feedback (required for reject)
+    <textarea name="note" rows="4"></textarea>
+  </label>
+</form>
+```
+
+Review gate:
+
+```html
+<form>
+  <input type="hidden" name="gate_id" value="GATE_ID">
+  <p><b>TICKET_ID — SUBJECT</b></p>
+  <p>Review gate · attempt N · diff: X files, +Y/−Z</p>
+  <fieldset>
+    <legend>Decision</legend>
+    <label><input type="radio" name="action" value="approve-merge" checked> Approve &amp; merge</label>
+    <label><input type="radio" name="action" value="approve-no-merge"> Approve without merge</label>
+    <label><input type="radio" name="action" value="reject"> Reject changes</label>
   </fieldset>
   <label>Review note (required for reject)
     <textarea name="note" rows="4"></textarea>

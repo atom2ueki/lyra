@@ -12,15 +12,15 @@ lyra tickets create --file - --json # batch DAG from stdin
 lyra tickets update QuietHarbor --json [--subject T] [--prompt T] [--priority 0..4] \
                  [--acceptance T | --clear-acceptance] [--blocked-by ID]... \
                  [--clear-blocked-by] [--label T]... [--clear-labels]
-lyra conduct start --json --concise [--ticket ID]... [--tickets ID,ID]
-lyra conduct wait --run RUN --json --concise [--after-revision N] [--timeout-ms 30000]
-lyra conduct run --run RUN --json --concise
-lyra conduct stop --run RUN --json --concise
-lyra conduct close --run RUN --json --concise
-lyra conduct monitor --run RUN --timeout-ms N   # interactive lifecycle action
+lyra start --json --concise [--ticket ID]... [--tickets ID,ID] [--max-parallel N] [--dry-run]
+lyra wait --run RUN --json --concise [--after-revision N] [--timeout-ms 30000]
+lyra report --run RUN --json --concise
+lyra gate show QUIETHARBOR --run RUN --json
+lyra gate resolve QUIETHARBOR --action approve-merge --gate-id ID --run RUN --json
+lyra stop --run RUN --json --concise
+lyra close --run RUN --json --concise
+lyra monitor --run RUN --timeout-ms N   # interactive lifecycle action
 lyra graph --format mermaid|dot|json
-lyra models --json
-lyra doctor
 lyra upgrade [--check] [--force] [--version TAG]
 ```
 
@@ -30,6 +30,7 @@ lyra upgrade [--check] [--force] [--version TAG]
   active.
 - `monitor --timeout-ms` is an interactive lifecycle action; it may mark the run stopped.
 - `close` removes clean run-scoped worktrees and leaves suspended worktrees in place.
+- `gate resolve` requires the current gate id; stale ids are rejected without changing state.
 - `tickets update` only edits `todo`/`failed` tickets, re-validates the whole graph, and writes
   nothing when rejected; `--blocked-by` and `--label` replace the entire list.
 - `--ticket` may be repeated; `--tickets` is comma-separated.

@@ -115,7 +115,7 @@ The typed lead-agent surface lives in `packages/omp`. It exposes status, tickets
 gate read/resolve, and run control; it never owns Lyra state.
 
 ```sh
-cd packages/omp && npm test
+(cd packages/omp && npm test)
 omp plugin link ./packages/omp
 ```
 
