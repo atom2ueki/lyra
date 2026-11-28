@@ -7,7 +7,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use lyra::conductor::{
-    MonitorOptions, RunStatus, RunTicketStatus, StartOptions, load_state, monitor_run, start_run,
+    MonitorOptions, RunStatus, RunTicketStatus, StartOptions, load_state, monitor_run, save_state,
+    start_run,
 };
 use lyra::gate::{GateAction, resolve_gate, show_gate};
 use lyra::project::store_dir_for;
@@ -181,6 +182,11 @@ fn show_returns_gate_data_and_resolve_advances_plan() {
     .unwrap();
     assert_eq!(resolved.action, "approve");
     assert_eq!(resolved.ticket_status, "running");
+    let after_plan = load_state(&run_dir).unwrap();
+    assert_eq!(
+        after_plan.tickets[&ticket_id].phase.as_deref(),
+        Some("building")
+    );
 
     let _state = wait_for(
         &run_dir,
@@ -207,6 +213,13 @@ fn show_returns_gate_data_and_resolve_advances_plan() {
     )
     .unwrap();
     assert_eq!(done.ticket_status, "done");
+    let done_state = load_state(&run_dir).unwrap();
+    let done_ticket = &done_state.tickets[&ticket_id];
+    assert_eq!(
+        done_ticket.detail.as_deref(),
+        Some("approved without merge")
+    );
+    assert!(done_ticket.result.is_some());
     let settled = monitor(&run_dir);
     assert_eq!(
         settled.status,
@@ -285,9 +298,23 @@ fn reject_requires_note_and_invalid_action_does_not_mutate() {
     )
     .unwrap();
     assert_eq!(resolved.action, "reject");
+    let rejected = load_state(&run_dir).unwrap();
+    assert_eq!(
+        rejected.tickets[&ticket_id].phase.as_deref(),
+        Some("planning")
+    );
     let feedback =
         fs::read_to_string(run_dir.join("workers").join(&ticket_id).join("FEEDBACK.md")).unwrap();
     assert!(feedback.contains("tighten the plan"));
+    let stale = resolve_gate(
+        &run_dir,
+        &ticket_id,
+        GateAction::Approve,
+        &gate.gate_id,
+        None,
+    )
+    .unwrap_err();
+    assert!(stale.to_string().contains("stale_gate"));
 }
 #[test]
 fn review_approve_merge_lands_the_branch() {
@@ -317,6 +344,10 @@ fn review_approve_merge_lands_the_branch() {
     )
     .unwrap();
     assert_eq!(resolution.ticket_status, "done");
+    let done = load_state(&run_dir).unwrap();
+    let done_ticket = &done.tickets[&ticket_id];
+    assert_eq!(done_ticket.detail.as_deref(), Some("approved and merged"));
+    assert!(done_ticket.result.is_some());
     let settled = monitor(&run_dir);
     assert_eq!(settled.status, RunStatus::Done);
     assert!(repo.path().join("feature.txt").exists());
@@ -398,6 +429,8 @@ fn unrelated_ticket_change_does_not_change_gate_id() {
         },
     )
     .unwrap();
+    let mut bumped = load_state(&run_dir).unwrap();
+    save_state(&mut bumped).unwrap();
     let after = show_gate(&run_dir, &ticket_id).unwrap();
     assert_eq!(before.gate_id, after.gate_id);
 }

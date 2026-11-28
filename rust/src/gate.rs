@@ -2,8 +2,7 @@ use anyhow::{Result, bail};
 use clap::ValueEnum;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use std::fs::File;
-use std::io::Read;
+use std::fs;
 use std::path::Path;
 
 use crate::conductor::{
@@ -135,12 +134,10 @@ fn existing(path: &Path) -> Option<String> {
 const MAX_DIFF_BYTES: u64 = 1024 * 1024;
 
 fn diff_stat(path: &Path) -> Option<DiffStat> {
-    let mut text = String::new();
-    File::open(path)
-        .ok()?
-        .take(MAX_DIFF_BYTES)
-        .read_to_string(&mut text)
-        .ok()?;
+    if fs::metadata(path).ok()?.len() > MAX_DIFF_BYTES {
+        return None;
+    }
+    let text = fs::read_to_string(path).ok()?;
     let mut files = 0usize;
     let mut insertions = 0usize;
     let mut deletions = 0usize;

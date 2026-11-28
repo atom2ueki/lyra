@@ -1481,15 +1481,19 @@ impl RunLock {
             .write(true)
             .open(&path)
             .with_context(|| format!("open {}", path.display()))?;
-        let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) };
-        if rc != 0 {
-            bail!(
-                "lock {}: {}",
-                path.display(),
-                std::io::Error::last_os_error()
-            );
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+            if rc == 0 {
+                return Ok(Self { file });
+            }
+            let error = std::io::Error::last_os_error();
+            if error.kind() == std::io::ErrorKind::WouldBlock && Instant::now() < deadline {
+                sleep(Duration::from_millis(50));
+                continue;
+            }
+            bail!("busy_gate: lock {}: {error}", path.display());
         }
-        Ok(Self { file })
     }
 }
 

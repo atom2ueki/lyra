@@ -5,7 +5,7 @@ fn error_code(message: &str) -> &'static str {
             "not_at_gate" => return "not_at_gate",
             "invalid_action" => return "invalid_action",
             "unknown_ticket" => return "unknown_ticket",
-            "no_run" => return "no_run",
+            "busy_gate" => return "busy_gate",
             _ => {}
         }
     }
