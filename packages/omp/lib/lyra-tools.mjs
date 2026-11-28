@@ -501,6 +501,7 @@ export function registerLyraTools(pi, client) {
         const args = ["gate", "show", params.ticketId, "--json"];
         if (params.runId) args.push("--run", params.runId);
         const gate = await client.json(args, options(params, ctx, signal));
+        const artifacts = Object.values(gate.artifacts ?? {}).filter(Boolean);
         const summary = [
           `${gate.ticketId} ${gate.subject} [${gate.kind}]`,
           `Gate ID: ${gate.gateId}`,
@@ -510,9 +511,7 @@ export function registerLyraTools(pi, client) {
             : "Diff: unknown",
           gate.phase ? `Phase: ${gate.phase}` : "",
           Number.isInteger(gate.attempt) ? `Attempt: ${gate.attempt}` : "",
-          (gate.artifacts ?? []).length
-            ? `Artifacts: ${gate.artifacts.join(", ")}`
-            : "",
+          artifacts.length ? `Artifacts: ${artifacts.join(", ")}` : "",
           gate.error ? `Error: ${shorten(gate.error, 240)}` : "",
           `Next: call ask with a form, then lyra_gate_resolve`,
         ]

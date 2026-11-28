@@ -27,7 +27,7 @@ extension. The `lyra` CLI owns the ticket store, claims, worktrees, panes, and r
      `diffStat`, and artifact paths.
    - Call the native `ask` tool with a form built from the gate. The form MUST include a hidden
      `gate_id`, a radio group named `action`, and a note textarea. Use the template below.
-   - After the user submits, verify the result is not `timedOut` and contains an `action`. If the ask timed out, has no action, or was cancelled, do NOT call `lyra_gate_resolve`; report the gate and wait for the user.
+   - After the user submits, require an `action` in the returned form values and no timeout notice in the ask result (OMP reports `No answer before the timeout`). If the ask timed out, returned no action, or was cancelled, do NOT call `lyra_gate_resolve`; report the gate and wait for the user.
    - If it returns `stale_gate`, re-fetch with `lyra_gate` and ask again. Never retry the old id.
    - If `ask` is unavailable (headless/no UI), do not resolve: report the gate summary, allowed
      actions, and the board URL in the final answer.

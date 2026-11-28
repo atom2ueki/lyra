@@ -408,6 +408,8 @@ test("gate reads camelCase gate data and keeps read-only approval", async () => 
       "reject",
     ]);
     assert.match(result.content[0].text, /approve-merge/);
+    assert.match(result.content[0].text, /Attempt: 2/);
+    assert.match(result.content[0].text, /\/tmp\/PLAN.md/);
     assert.match(await readFile(s.log, "utf8"), /gate show T-001 --json --run run-1/);
   } finally {
     await rm(s.dir, { recursive: true, force: true });
@@ -482,7 +484,7 @@ test("skill template carries the gate id, actions, and no auto-resolution", asyn
   assert.match(skill, /If `ask` is unavailable/);
   assert.match(skill, /Never retry the old id/);
   assert.doesNotMatch(skill, /type="radio"[^>]*checked/);
-  assert.match(skill, /ask timed out, has no action, or was cancelled/);
+  assert.match(skill, /No answer before the timeout/);
 });
 
 test("status surfaces graph errors from a nonzero JSON status", async () => {
@@ -518,6 +520,20 @@ test("an invalid cwd is reported as invalid_cwd, not a missing binary", async ()
   const s = await setup();
   try {
     const result = await call(s.tools.get("lyra_status"), { cwd: "/definitely/not/a/lyra/project" });
+    assert.equal(result.isError, true);
+    assert.equal(result.details.code, "invalid_cwd");
+  } finally {
+    await rm(s.dir, { recursive: true, force: true });
+  }
+});
+
+test("gate tools preserve an invalid cwd instead of reporting gate_unavailable", async () => {
+  const s = await setup();
+  try {
+    const result = await call(s.tools.get("lyra_gate"), {
+      ticketId: "T-001",
+      cwd: "/definitely/not/a/lyra/project",
+    });
     assert.equal(result.isError, true);
     assert.equal(result.details.code, "invalid_cwd");
   } finally {

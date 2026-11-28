@@ -45,7 +45,7 @@
   3. On plan gate: actions `approve|reject`.
   4. On review gate: actions `approve-merge|approve-no-merge|reject`; include note.
   5. On `needs_input`: ask the exact question from `lyra_tickets show` / run result; do not synthesize.
-  6. Call `lyra_gate_resolve` with the returned `gate_id` and action.
+  6. Call `lyra_gate_resolve` with the returned `gate_id` and action only after confirming the ask did not time out and contains an action; an empty or timed-out form is never an approval.
   7. On `stale_gate`: re-fetch and re-ask; never auto-approve.
   8. If `ask` is unavailable/headless: final answer with gate summary, action list, and board URL; do not resolve.
 - [x] Add a reviewed HTML template in the skill with:
@@ -54,6 +54,7 @@
   - radio group `action`
   - `<textarea name="note">` for reject/optional note
   - no buttons, no scripts, no full diff
+  - no radio preselected, so an `ask` timeout submits no action and cannot resolve as approval
 - [x] The skill must not call `lyra approve`/`lyra reject` directly; those remain human/debug commands.
 
 ### 2.4 — Tests
@@ -63,6 +64,8 @@
   - read/write approval tiers
   - `lyra_gate` parses `GateView`
   - `lyra_gate_resolve` passes `--gate-id`, action, and note
+  - `lyra_wait` names a gate ticket by id and returns `details.gates` as ids
+  - a timed-out or action-less ask is documented as unresolved
   - stale error maps to `isError` with `code: stale_gate` and does not retry
   - reject without note fails before calling the mock
   - aborting a wait kills the mock child (keep the old cancellation test)
@@ -74,5 +77,5 @@
 - `cd packages/omp && npm test` passes, including gate/stale/no-note cases.
 - A mock OMP tool transcript shows `lyra_wait -> lyra_gate -> ask -> lyra_gate_resolve` and no direct `lyra approve/reject` call.
 - `lyra_gate_resolve` with a stale gate returns `isError: true`, `code: stale_gate`, and leaves the fixture run state unchanged.
-- The `lyra` skill template contains the hidden gate id, action radio group, and note textarea, and explicitly disables headless auto-resolution.
+- The `lyra` skill template contains the hidden gate id, action radio group, and note textarea; preselects no action; and explicitly disables headless and timeout auto-resolution.
 - `omp plugin` can load the restored package from `packages/omp` (or the documented local link) without a broken symlink.

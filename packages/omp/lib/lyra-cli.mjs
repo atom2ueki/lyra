@@ -111,7 +111,9 @@ export class LyraClient {
           this.#gateCompat = undefined;
           if (
             error instanceof LyraCliError &&
-            ["missing_binary", "timeout", "aborted", "spawn_failed"].includes(error.code)
+            ["missing_binary", "invalid_cwd", "timeout", "aborted", "spawn_failed"].includes(
+              error.code,
+            )
           ) {
             throw error;
           }
@@ -165,6 +167,12 @@ export class LyraClient {
       });
     }
     const timeout = clampedTimeout(timeoutMs);
+    let effectiveCwd;
+    try {
+      effectiveCwd = cwd ?? process.cwd();
+    } catch {
+      effectiveCwd = undefined;
+    }
     const child = spawn(this.#bin, args, {
       cwd,
       env: this.#env,
@@ -225,7 +233,11 @@ export class LyraClient {
         stderr = collect(chunk, stderr);
       });
       child.on("error", (cause) => {
-        if (cause.code === "ENOENT" && existsSync(cwd ?? process.cwd())) {
+        if (
+          cause.code === "ENOENT" &&
+          typeof effectiveCwd === "string" &&
+          existsSync(effectiveCwd)
+        ) {
           finish(
             new LyraCliError(
               "missing_binary",
@@ -242,7 +254,7 @@ export class LyraClient {
           finish(
             new LyraCliError(
               "invalid_cwd",
-              `Cannot start lyra in ${cwd ?? process.cwd()}`,
+              `Cannot start lyra in ${effectiveCwd ?? "the current directory"}`,
               { next: "Pass an existing cwd or clear the session cwd.", cause },
             ),
           );
