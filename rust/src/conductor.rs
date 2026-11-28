@@ -1062,6 +1062,11 @@ fn run_is_settled(state: &RunState) -> bool {
 }
 
 pub fn monitor_once(run_dir: &Path, max_parallel: u32) -> Result<RunState> {
+    let _lock = RunLock::acquire(run_dir)?;
+    monitor_once_unlocked(run_dir, max_parallel)
+}
+
+fn monitor_once_unlocked(run_dir: &Path, max_parallel: u32) -> Result<RunState> {
     let mut state = load_state(run_dir)?;
     reconcile_claims(&mut state)?;
     let running: Vec<String> = state

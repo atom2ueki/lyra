@@ -21,7 +21,7 @@
 - [x] Add `gate_id(run_id, ticket_id, claim_id, status, attempt) -> String`: SHA-256 over the five fields joined by `\0` (existing `sha2` dependency); no timestamps or unrelated run revision.
 - [x] Add `GateView` (`serde` camelCase):
   - `schemaVersion`, `runId`, `ticketId`, `subject`, `gateId`, `claimId`, `status`, `kind` (`plan|review`), `attempt`
-  - `branch`, `baseRef`/`baseHead`, `worktree`
+  - `branch`, `baseRef`/`baseHead`, `worktree`, `phase`, `error`
   - `summary` (ticket subject + phase/detail), `diffStat` (files/insertions/deletions or null)
   - `artifacts`: `plan`, `result`, `diff`, `log` paths (strings or null)
   - `actions`: allowed action values for this gate

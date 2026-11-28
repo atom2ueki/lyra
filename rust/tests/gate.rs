@@ -169,6 +169,11 @@ fn show_returns_gate_data_and_resolve_advances_plan() {
     assert_eq!(gate.kind, "plan");
     assert_eq!(gate.actions, vec!["approve", "reject"]);
     assert_eq!(gate.status, "awaiting_plan");
+    let json = serde_json::to_value(&gate).unwrap();
+    assert_eq!(json["kind"], "plan");
+    assert_eq!(json["schemaVersion"], 1);
+    assert!(json["gateId"].is_string());
+    assert!(json["diffStat"].is_null());
     assert!(gate.artifacts.plan.as_deref().unwrap().ends_with("PLAN.md"));
     assert!(gate.artifacts.diff.is_none() || gate.diff_stat.is_some());
 
@@ -187,6 +192,15 @@ fn show_returns_gate_data_and_resolve_advances_plan() {
         after_plan.tickets[&ticket_id].phase.as_deref(),
         Some("building")
     );
+    let old_plan = resolve_gate(
+        &run_dir,
+        &ticket_id,
+        GateAction::Approve,
+        &gate.gate_id,
+        None,
+    )
+    .unwrap_err();
+    assert!(old_plan.to_string().contains("stale_gate"));
 
     let _state = wait_for(
         &run_dir,
@@ -306,6 +320,7 @@ fn reject_requires_note_and_invalid_action_does_not_mutate() {
     let feedback =
         fs::read_to_string(run_dir.join("workers").join(&ticket_id).join("FEEDBACK.md")).unwrap();
     assert!(feedback.contains("tighten the plan"));
+    let after_reject = load_state(&run_dir).unwrap();
     let stale = resolve_gate(
         &run_dir,
         &ticket_id,
@@ -315,6 +330,10 @@ fn reject_requires_note_and_invalid_action_does_not_mutate() {
     )
     .unwrap_err();
     assert!(stale.to_string().contains("stale_gate"));
+    assert_eq!(
+        after_reject.revision,
+        load_state(&run_dir).unwrap().revision
+    );
 }
 #[test]
 fn review_approve_merge_lands_the_branch() {

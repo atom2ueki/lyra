@@ -69,6 +69,8 @@ pub struct GateView {
     pub base_ref: String,
     pub base_head: String,
     pub worktree: String,
+    pub phase: Option<String>,
+    pub error: Option<String>,
     pub summary: String,
     pub diff_stat: Option<DiffStat>,
     pub artifacts: GateArtifacts,
@@ -181,10 +183,12 @@ fn gate_view(state: &RunState, ticket_id: &str) -> Result<GateView> {
         .ok_or_else(|| anyhow::anyhow!("unknown_ticket: {ticket_id} is not in the ticket store"))?;
     let paths = WorkerPaths::new(Path::new(&state.run_dir), ticket_id);
     let actions = actions_for(ticket.status);
+    let phase = ticket.phase.as_deref().unwrap_or(ticket.status.as_str());
     let summary = format!(
-        "{} — attempt {}{}",
+        "{} — attempt {} · {}{}",
         stored.subject,
         ticket.attempt,
+        phase,
         ticket
             .detail
             .as_deref()
@@ -211,6 +215,8 @@ fn gate_view(state: &RunState, ticket_id: &str) -> Result<GateView> {
         base_ref: state.base_ref.clone(),
         base_head: ticket.base_head.clone(),
         worktree: ticket.worktree.clone(),
+        phase: ticket.phase.clone(),
+        error: ticket.error.clone(),
         summary,
         diff_stat: diff_stat(&paths.diff),
         artifacts: GateArtifacts {
