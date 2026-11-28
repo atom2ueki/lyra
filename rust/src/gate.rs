@@ -2,10 +2,13 @@ use anyhow::{Result, bail};
 use clap::ValueEnum;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use std::fs;
+use std::fs::File;
+use std::io::Read;
 use std::path::Path;
 
-use crate::conductor::{RunState, RunTicketStatus, approve_ticket, load_state, reject_ticket};
+use crate::conductor::{
+    RunLock, RunState, RunTicketStatus, approve_ticket_unlocked, load_state, reject_ticket_unlocked,
+};
 use crate::store::read_ticket;
 use crate::worker::WorkerPaths;
 
@@ -129,17 +132,28 @@ fn existing(path: &Path) -> Option<String> {
     path.exists().then(|| path.display().to_string())
 }
 
+const MAX_DIFF_BYTES: u64 = 1024 * 1024;
+
 fn diff_stat(path: &Path) -> Option<DiffStat> {
-    let text = fs::read_to_string(path).ok()?;
+    let mut text = String::new();
+    File::open(path)
+        .ok()?
+        .take(MAX_DIFF_BYTES)
+        .read_to_string(&mut text)
+        .ok()?;
     let mut files = 0usize;
     let mut insertions = 0usize;
     let mut deletions = 0usize;
+    let mut in_hunk = false;
     for line in text.lines() {
         if line.starts_with("diff --git ") {
             files += 1;
-        } else if line.starts_with('+') && !line.starts_with("+++") {
+            in_hunk = false;
+        } else if line.starts_with("@@") {
+            in_hunk = true;
+        } else if in_hunk && line.starts_with('+') {
             insertions += 1;
-        } else if line.starts_with('-') && !line.starts_with("---") {
+        } else if in_hunk && line.starts_with('-') {
             deletions += 1;
         }
     }
@@ -219,6 +233,7 @@ pub fn resolve_gate(
     expected_gate_id: &str,
     note: Option<&str>,
 ) -> Result<GateResolution> {
+    let _lock = RunLock::acquire(run_dir)?;
     let state = load_state(run_dir)?;
     let ticket = state
         .tickets
@@ -249,14 +264,14 @@ pub fn resolve_gate(
     match (ticket.status, action) {
         (RunTicketStatus::AwaitingPlan, GateAction::Approve)
         | (RunTicketStatus::AwaitingReview, GateAction::ApproveMerge) => {
-            approve_ticket(run_dir, ticket_id, true)?;
+            approve_ticket_unlocked(run_dir, ticket_id, true)?;
         }
         (RunTicketStatus::AwaitingReview, GateAction::ApproveNoMerge) => {
-            approve_ticket(run_dir, ticket_id, false)?;
+            approve_ticket_unlocked(run_dir, ticket_id, false)?;
         }
         (RunTicketStatus::AwaitingPlan, GateAction::Reject)
         | (RunTicketStatus::AwaitingReview, GateAction::Reject) => {
-            reject_ticket(run_dir, ticket_id, note)?;
+            reject_ticket_unlocked(run_dir, ticket_id, note)?;
         }
         _ => {
             bail!(
@@ -326,6 +341,21 @@ mod tests {
                 2
             )
         );
+    }
+
+    #[test]
+    fn diff_stat_keeps_lines_that_start_with_plus_or_minus() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("DIFF.patch");
+        std::fs::write(
+            &path,
+            "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n++i;\n--- old\n",
+        )
+        .unwrap();
+        let stat = diff_stat(&path).unwrap();
+        assert_eq!(stat.files, 1);
+        assert_eq!(stat.insertions, 1);
+        assert_eq!(stat.deletions, 1);
     }
 
     #[test]

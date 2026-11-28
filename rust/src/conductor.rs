@@ -3,7 +3,8 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::thread::sleep;
@@ -1463,7 +1464,53 @@ fn approve_without_merge(state: &mut RunState, ticket_id: &str) -> Result<()> {
     Ok(())
 }
 
+/// Serialize gate actions for one run across CLI/board processes. The lock is
+/// advisory and only gate resolution takes it; monitor/start state writes do not
+/// resolve a gate.
+pub(crate) struct RunLock {
+    file: fs::File,
+}
+
+impl RunLock {
+    pub(crate) fn acquire(run_dir: &Path) -> Result<Self> {
+        let path = run_dir.join(".gate.lock");
+        let file = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(&path)
+            .with_context(|| format!("open {}", path.display()))?;
+        let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) };
+        if rc != 0 {
+            bail!(
+                "lock {}: {}",
+                path.display(),
+                std::io::Error::last_os_error()
+            );
+        }
+        Ok(Self { file })
+    }
+}
+
+impl Drop for RunLock {
+    fn drop(&mut self) {
+        unsafe {
+            libc::flock(self.file.as_raw_fd(), libc::LOCK_UN);
+        }
+    }
+}
+
 pub fn approve_ticket(run_dir: &Path, ticket_id: &str, merge: bool) -> Result<RunState> {
+    let _lock = RunLock::acquire(run_dir)?;
+    approve_ticket_unlocked(run_dir, ticket_id, merge)
+}
+
+pub(crate) fn approve_ticket_unlocked(
+    run_dir: &Path,
+    ticket_id: &str,
+    merge: bool,
+) -> Result<RunState> {
     let mut state = load_state(run_dir)?;
     let ticket = state
         .tickets
@@ -1490,6 +1537,15 @@ pub fn approve_ticket(run_dir: &Path, ticket_id: &str, merge: bool) -> Result<Ru
 }
 
 pub fn reject_ticket(run_dir: &Path, ticket_id: &str, note: &str) -> Result<RunState> {
+    let _lock = RunLock::acquire(run_dir)?;
+    reject_ticket_unlocked(run_dir, ticket_id, note)
+}
+
+pub(crate) fn reject_ticket_unlocked(
+    run_dir: &Path,
+    ticket_id: &str,
+    note: &str,
+) -> Result<RunState> {
     let mut state = load_state(run_dir)?;
     let ticket = state
         .tickets

@@ -2,6 +2,8 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::{Arc, Barrier};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use lyra::conductor::{
@@ -191,7 +193,10 @@ fn show_returns_gate_data_and_resolve_advances_plan() {
         review.actions,
         vec!["approve-merge", "approve-no-merge", "reject"]
     );
-    assert!(review.diff_stat.is_some());
+    let stat = review.diff_stat.as_ref().unwrap();
+    assert_eq!(stat.files, 1);
+    assert_eq!(stat.insertions, 1);
+    assert_eq!(stat.deletions, 0);
 
     let done = resolve_gate(
         &run_dir,
@@ -315,4 +320,84 @@ fn review_approve_merge_lands_the_branch() {
     let settled = monitor(&run_dir);
     assert_eq!(settled.status, RunStatus::Done);
     assert!(repo.path().join("feature.txt").exists());
+}
+#[test]
+fn concurrent_resolve_of_one_gate_has_one_winner() {
+    let (_repo, run_dir, state) = setup();
+    let ticket_id = state.tickets.keys().next().unwrap().clone();
+    let plan = show_gate(&run_dir, &ticket_id).unwrap();
+    resolve_gate(
+        &run_dir,
+        &ticket_id,
+        GateAction::Approve,
+        &plan.gate_id,
+        None,
+    )
+    .unwrap();
+    let _state = wait_for(
+        &run_dir,
+        RunTicketStatus::AwaitingReview,
+        Duration::from_secs(10),
+    );
+    let review = show_gate(&run_dir, &ticket_id).unwrap();
+    let barrier = Arc::new(Barrier::new(3));
+    let mut handles = Vec::new();
+    for _ in 0..2 {
+        let run_dir = run_dir.clone();
+        let ticket_id = ticket_id.clone();
+        let gate_id = review.gate_id.clone();
+        let barrier = Arc::clone(&barrier);
+        handles.push(thread::spawn(move || {
+            barrier.wait();
+            resolve_gate(
+                &run_dir,
+                &ticket_id,
+                GateAction::ApproveNoMerge,
+                &gate_id,
+                None,
+            )
+            .map(|_| ())
+        }));
+    }
+    barrier.wait();
+    let results: Vec<_> = handles
+        .into_iter()
+        .map(|handle| handle.join().unwrap())
+        .collect();
+    assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 1);
+    let loser = results.iter().find(|result| result.is_err()).unwrap();
+    assert!(
+        loser
+            .as_ref()
+            .unwrap_err()
+            .to_string()
+            .contains("stale_gate")
+    );
+    assert_eq!(monitor(&run_dir).status, RunStatus::Done);
+}
+#[test]
+fn unrelated_ticket_change_does_not_change_gate_id() {
+    let (_repo, run_dir, state) = setup();
+    let ticket_id = state.tickets.keys().next().unwrap().clone();
+    let before = show_gate(&run_dir, &ticket_id).unwrap();
+    create_ticket(
+        Path::new(&state.store),
+        NewTicket {
+            project_id: "proj-gate".to_string(),
+            subject: "Unrelated".to_string(),
+            prompt: "unrelated".to_string(),
+            blocked_by: Vec::new(),
+            priority: 2,
+            labels: Vec::new(),
+            model_class: None,
+            acceptance: None,
+            plan: None,
+            parent: None,
+            origin: Some("test".to_string()),
+            harness: None,
+        },
+    )
+    .unwrap();
+    let after = show_gate(&run_dir, &ticket_id).unwrap();
+    assert_eq!(before.gate_id, after.gate_id);
 }

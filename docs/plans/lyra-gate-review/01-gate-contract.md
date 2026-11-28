@@ -11,7 +11,7 @@
 - `RunTicketState` has `status`, `claim_id`, `attempt`, `phase`, `branch`, `worktree`, `result`, `error`. `rust/src/conductor.rs:79-108`.
 - `WorkerPaths` exposes `plan`, `result_md`, `diff`, `log` and artifact paths. `rust/src/worker.rs:16-40`.
 - The board API can approve/reject but only against the latest run and with no stale check. `rust/src/server.rs:323-349`.
-- `blake3` is already a Lyra dependency (`rust/Cargo.toml`).
+- `sha2` is already a Lyra dependency (`rust/Cargo.toml`).
 
 ## Tasks
 
