@@ -12,6 +12,7 @@ use crate::conductor::{
     latest_run_dir, load_state, monitor_run, reject_ticket, run_dir_for, start_run, stop_run,
     wait_run,
 };
+use crate::gate::{GateAction, GateResolution, GateView, resolve_gate, show_gate};
 use crate::graph::{to_dot, to_json, to_mermaid};
 use crate::project::{current_project, project_id_for, store_dir_for};
 use crate::project_config::ProjectConfig;
@@ -72,6 +73,11 @@ enum Command {
     Tickets {
         #[command(subcommand)]
         command: TicketsCommand,
+    },
+    /// Inspect or resolve a plan/review gate.
+    Gate {
+        #[command(subcommand)]
+        command: GateCommands,
     },
     /// Start a run of ready tickets.
     Start {
@@ -273,6 +279,36 @@ enum TicketsCommand {
     },
 }
 
+#[derive(Subcommand)]
+enum GateCommands {
+    /// Show the current gate for a ticket.
+    Show {
+        ticket: String,
+        #[arg(long)]
+        run: Option<String>,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        concise: bool,
+    },
+    /// Resolve a gate; stale gate ids are rejected without changing state.
+    Resolve {
+        ticket: String,
+        #[arg(long, value_enum)]
+        action: GateAction,
+        #[arg(long = "gate-id")]
+        gate_id: String,
+        #[arg(long)]
+        note: Option<String>,
+        #[arg(long)]
+        run: Option<String>,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        concise: bool,
+    },
+}
+
 #[derive(Clone, Copy, ValueEnum)]
 enum GraphFormat {
     Mermaid,
@@ -417,6 +453,58 @@ fn print_status(
         }
     }
     Ok(if errors.is_empty() { 0 } else { 1 })
+}
+
+fn print_gate(gate: &GateView, json_output: bool, concise: bool) -> Result<()> {
+    if json_output {
+        let text = if concise {
+            serde_json::to_string(gate)?
+        } else {
+            serde_json::to_string_pretty(gate)?
+        };
+        println!("{text}");
+        return Ok(());
+    }
+    println!("Ticket:    {}  {}", gate.ticket_id, gate.subject);
+    println!("Gate:      {}  attempt {}", gate.kind, gate.attempt);
+    println!("Gate ID:   {}", gate.gate_id);
+    println!("Status:    {}", gate.status);
+    println!("Branch:    {}", gate.branch);
+    println!("Base:      {} @ {}", gate.base_ref, gate.base_head);
+    println!("Actions:   {}", gate.actions.join(", "));
+    if let Some(stat) = &gate.diff_stat {
+        println!(
+            "Diff:      {} files, +{}, -{}",
+            stat.files, stat.insertions, stat.deletions
+        );
+    }
+    for (name, path) in [
+        ("plan", &gate.artifacts.plan),
+        ("result", &gate.artifacts.result),
+        ("diff", &gate.artifacts.diff),
+        ("log", &gate.artifacts.log),
+    ] {
+        if let Some(path) = path {
+            println!("{name:>9}: {path}");
+        }
+    }
+    Ok(())
+}
+
+fn print_gate_resolution(result: &GateResolution, json_output: bool, concise: bool) -> Result<()> {
+    if json_output {
+        let text = if concise {
+            serde_json::to_string(result)?
+        } else {
+            serde_json::to_string_pretty(result)?
+        };
+        println!("{text}");
+    } else {
+        println!("{}  {}", result.ticket_id, result.message);
+        println!("Ticket:    {}", result.ticket_status);
+        println!("Run:       {}", result.run_status);
+    }
+    Ok(())
 }
 
 fn print_run(state: &RunState, json_output: bool, concise: bool) -> Result<()> {
@@ -733,6 +821,35 @@ pub fn run() -> Result<()> {
                 Ok(())
             }
         },
+        Some(Command::Gate { command }) => {
+            let context = resolve_store(None, None)?;
+            match command {
+                GateCommands::Show {
+                    ticket,
+                    run,
+                    json,
+                    concise,
+                } => {
+                    let run_dir = resolve_run_dir(&context.root, run)?;
+                    let gate = show_gate(&run_dir, &ticket)?;
+                    print_gate(&gate, json, concise)
+                }
+                GateCommands::Resolve {
+                    ticket,
+                    action,
+                    gate_id,
+                    note,
+                    run,
+                    json,
+                    concise,
+                } => {
+                    let run_dir = resolve_run_dir(&context.root, run)?;
+                    let result =
+                        resolve_gate(&run_dir, &ticket, action, &gate_id, note.as_deref())?;
+                    print_gate_resolution(&result, json, concise)
+                }
+            }
+        }
         Some(Command::Start {
             ticket,
             tickets,
