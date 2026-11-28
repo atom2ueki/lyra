@@ -1,6 +1,6 @@
 # OMP review gate — typed Lyra gate + in-session ask card
 
-**Status:** PLAN (research complete 2026-11-29). Not started.
+**Status:** SHIPPED in 0.7.3 (2026-11-29). Evidence: `docs/evidence/omp-review-2026-11-29.md`.
 This plan supersedes nothing; it extends `docs/plans/agent-native-lyra/` after the 0.7 process-runner refactor removed `packages/omp`.
 
 This is the index. Each phase has its own doc; do them **in order** (dependencies below).

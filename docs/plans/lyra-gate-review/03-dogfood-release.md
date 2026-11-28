@@ -41,7 +41,7 @@
   - board/CLI fallback
   - no out-of-band notification yet
 - [x] Bump `rust/Cargo.toml` and `packages/omp/package.json` to `0.7.3`.
-- [ ] Run the release workflow, publish assets/checksums, and verify `lyra upgrade` on this machine.
+- [x] Run the release workflow, publish assets/checksums, and verify `lyra upgrade` on this machine.
 - [x] Record release evidence in `docs/evidence/omp-review-<date>.md`.
 
 ## Acceptance

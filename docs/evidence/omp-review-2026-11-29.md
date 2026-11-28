@@ -132,3 +132,26 @@ The fixture is throwaway. The first OMP attempt ran without the fixture `LYRA_HO
 created two stray tickets in the default store for the same project id; that stray store
 (`~/.lyra/stores/17158a151ebc`) was removed. The board server used for the state check was
 stopped.
+
+## Release 0.7.3
+
+- Version bump: `rust/Cargo.toml`, `rust/Cargo.lock`, `packages/omp/package.json`.
+- Release workflow: `46197189185` (`release.yml`) succeeded for
+  `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu`.
+- macOS Apple Silicon archive built locally with
+  `cargo build --release --locked --manifest-path rust/Cargo.toml` and uploaded as
+  `lyra-aarch64-apple-darwin.tar.gz`.
+- Published assets: the two Linux archives, the macOS archive, and `SHA256SUMS`.
+- `lyra upgrade --check` reported `current: 0.7.2`, `latest: 0.7.3`; `lyra upgrade`
+  installed `lyra 0.7.3` at `/Users/atom2ueki/.local/bin/lyra`.
+- `omp plugin link ./packages/omp --json` and `omp plugin list --json` both report the
+  adapter at version `0.7.3`, enabled, from `packages/omp`.
+
+Release assets:
+
+```text
+lyra-aarch64-apple-darwin.tar.gz
+lyra-aarch64-unknown-linux-gnu.tar.gz
+lyra-x86_64-unknown-linux-gnu.tar.gz
+SHA256SUMS
+```
