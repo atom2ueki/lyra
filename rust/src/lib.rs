@@ -3,6 +3,7 @@ pub mod agent;
 pub mod cli;
 pub mod conductor;
 pub mod config;
+pub mod gate;
 pub mod graph;
 pub mod names;
 pub mod project;

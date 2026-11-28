@@ -17,44 +17,44 @@
 
 ### 1.1 — Gate read model (`rust/src/gate.rs`)
 
-- [ ] Add `GateAction` (`Approve`, `ApproveMerge`, `ApproveNoMerge`, `Reject`) with JSON snake_case values and a `validate_for(status)` method.
-- [ ] Add `gate_id(run_id, ticket_id, claim_id, status, attempt) -> String`: blake3 over the five fields joined by `\0`; no timestamps or unrelated run revision.
-- [ ] Add `GateView` (`serde` camelCase):
+- [x] Add `GateAction` (`Approve`, `ApproveMerge`, `ApproveNoMerge`, `Reject`) with clap kebab-case values and status validation in `resolve_gate`.
+- [x] Add `gate_id(run_id, ticket_id, claim_id, status, attempt) -> String`: SHA-256 over the five fields joined by `\0` (existing `sha2` dependency); no timestamps or unrelated run revision.
+- [x] Add `GateView` (`serde` camelCase):
   - `schemaVersion`, `runId`, `ticketId`, `subject`, `gateId`, `claimId`, `status`, `kind` (`plan|review`), `attempt`
   - `branch`, `baseRef`/`baseHead`, `worktree`
   - `summary` (ticket subject + phase/detail), `diffStat` (files/insertions/deletions or null)
   - `artifacts`: `plan`, `result`, `diff`, `log` paths (strings or null)
   - `actions`: allowed action values for this gate
-- [ ] `show_gate(run_dir, ticket_id) -> Result<GateView>`: load state, ensure the ticket is in the run and at `AwaitingPlan`/`AwaitingReview`, compute gate id, load `WorkerPaths`, compute `diffStat` by reading `DIFF.patch` (count `diff --git`, `+`, `-` lines; cap output size).
-- [ ] Do not include artifact contents or secret values in `GateView`; only paths and stats.
+- [x] `show_gate(run_dir, ticket_id) -> Result<GateView>`: load state, ensure the ticket is in the run and at `AwaitingPlan`/`AwaitingReview`, compute gate id, load `WorkerPaths`, compute `diffStat` by reading `DIFF.patch` (count `diff --git`, `+`, `-` lines; cap output size).
+- [x] Do not include artifact contents or secret values in `GateView`; only paths and stats.
 
 ### 1.2 — Resolve with stale protection (`rust/src/gate.rs`)
 
-- [ ] `resolve_gate(run_dir, ticket_id, action, expected_gate_id, note) -> Result<(GateView, RunState)>`:
+- [x] `resolve_gate(run_dir, ticket_id, action, expected_gate_id, note) -> Result<GateResolution>`:
   - load state and compute the current gate id;
   - reject with a machine-readable `stale_gate` error if `expected_gate_id` does not match;
   - validate the action against the current gate kind;
-  - call `approve_ticket` / `reject_ticket` (single source of truth) and return the updated gate/run;
+  - call `approve_ticket` / `reject_ticket` (single source of truth) and return the updated ticket/run status;
   - require a non-empty note for `Reject`.
-- [ ] Add a small `GateCliError` with `code` (`stale_gate`, `not_at_gate`, `invalid_action`, `unknown_ticket`, `no_run`) and a message; `gate` commands print `{"ok":false,"error":{"code","message"}}` to stdout with exit 1 when `--json` is set.
+- [x] Gate errors are prefixed (`stale_gate:`, `not_at_gate:`, `invalid_action:`, `unknown_ticket:`) and `main` maps them to `{"ok":false,"error":{"code","message"}}` with exit 1 when `--json` is set.
 
 ### 1.3 — CLI surface (`rust/src/cli.rs`)
 
-- [ ] Add a `Gate` command group with:
+- [x] Add a `Gate` command group with:
   - `lyra gate show <ticket> [--run <id>] [--json] [--concise]`
   - `lyra gate resolve <ticket> --action approve|approve-merge|approve-no-merge|reject --gate-id <id> [--note <text>] [--run <id>] [--json]`
-- [ ] `show` prints the human summary when not `--json` (ticket, kind, attempt, actions, diff stat, artifact paths).
-- [ ] `resolve` prints the updated run summary or the gate JSON; it must not print raw diffs.
-- [ ] Keep the existing `approve` / `reject` commands unchanged; document that `gate resolve` is the agent-safe path with stale protection.
+- [x] `show` prints the human summary when not `--json` (ticket, kind, attempt, actions, diff stat, artifact paths).
+- [x] `resolve` prints the updated run summary or the gate JSON; it must not print raw diffs.
+- [x] Keep the existing `approve` / `reject` commands unchanged; document that `gate resolve` is the agent-safe path with stale protection.
 
 ### 1.4 — Tests (`rust/tests/gate.rs`)
 
-- [ ] Build a fixture run at a plan gate; assert `gate show --json` has the expected `kind`, `actions`, `gateId`, and null/defined artifact paths.
-- [ ] Resolve plan `approve`; assert the ticket moves to build (`phase: building`) and the gate id is no longer valid.
-- [ ] Resolve review `approve-no-merge` and `approve-merge` in separate fixtures; assert ticket `done`, result/detail, and branch merge behavior.
-- [ ] Reject with a note; assert the phase re-runs and the old gate id returns `stale_gate` with no state change.
-- [ ] Assert unrelated ticket state changes do not change this ticket's gate id.
-- [ ] Assert invalid action for gate kind returns `invalid_action` without updating state.
+- [x] Build a fixture run at a plan gate; assert `gate show --json` has the expected `kind`, `actions`, `gateId`, and null/defined artifact paths.
+- [x] Resolve plan `approve`; assert the ticket moves to build (`phase: building`) and the gate id is no longer valid.
+- [x] Resolve review `approve-no-merge` and `approve-merge` in separate fixtures; assert ticket `done`, result/detail, and branch merge behavior.
+- [x] Reject with a note; assert the phase re-runs and the old gate id returns `stale_gate` with no state change.
+- [x] Assert unrelated ticket state changes do not change this ticket's gate id.
+- [x] Assert invalid action for gate kind returns `invalid_action` without updating state.
 
 ## Acceptance
 

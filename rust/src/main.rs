@@ -1,4 +1,14 @@
 fn error_code(message: &str) -> &'static str {
+    if let Some((prefix, _)) = message.split_once(':') {
+        match prefix {
+            "stale_gate" => return "stale_gate",
+            "not_at_gate" => return "not_at_gate",
+            "invalid_action" => return "invalid_action",
+            "unknown_ticket" => return "unknown_ticket",
+            "no_run" => return "no_run",
+            _ => {}
+        }
+    }
     let lower = message.to_ascii_lowercase();
     if lower.contains("unknown ticket")
         || lower.contains("unknown tickets")
