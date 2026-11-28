@@ -27,7 +27,7 @@ extension. The `lyra` CLI owns the ticket store, claims, worktrees, panes, and r
      `diffStat`, and artifact paths.
    - Call the native `ask` tool with a form built from the gate. The form MUST include a hidden
      `gate_id`, a radio group named `action`, and a note textarea. Use the template below.
-   - After the user submits, call `lyra_gate_resolve` with the returned `gate_id`, action, and note.
+   - After the user submits, verify the result is not `timedOut` and contains an `action`. If the ask timed out, has no action, or was cancelled, do NOT call `lyra_gate_resolve`; report the gate and wait for the user.
    - If it returns `stale_gate`, re-fetch with `lyra_gate` and ask again. Never retry the old id.
    - If `ask` is unavailable (headless/no UI), do not resolve: report the gate summary, allowed
      actions, and the board URL in the final answer.
@@ -52,7 +52,7 @@ Plan gate:
   <p>Plan gate · attempt N</p>
   <fieldset>
     <legend>Decision</legend>
-    <label><input type="radio" name="action" value="approve" checked> Approve plan</label>
+    <label><input type="radio" name="action" value="approve"> Approve plan</label>
     <label><input type="radio" name="action" value="reject"> Reject plan</label>
   </fieldset>
   <label>Feedback (required for reject)
@@ -70,7 +70,7 @@ Review gate:
   <p>Review gate · attempt N · diff: X files, +Y/−Z</p>
   <fieldset>
     <legend>Decision</legend>
-    <label><input type="radio" name="action" value="approve-merge" checked> Approve &amp; merge</label>
+    <label><input type="radio" name="action" value="approve-merge"> Approve &amp; merge</label>
     <label><input type="radio" name="action" value="approve-no-merge"> Approve without merge</label>
     <label><input type="radio" name="action" value="reject"> Reject changes</label>
   </fieldset>
@@ -86,6 +86,7 @@ Rules:
 - Review gate actions: `approve-merge`, `approve-no-merge`, `reject`.
 - Do not include artifact contents or a full diff; paths and `diffStat` only.
 - Reject requires a non-empty note; ask for it before calling `lyra_gate_resolve`.
+- Never preselect an action. An OMP ask timeout submits the current form values; leaving the radio group empty means a timeout has no action and cannot be resolved as approval.
 - Never call `lyra approve` or `lyra reject` from the agent path; those are human/debug commands.
 
 ## Rules
@@ -99,7 +100,7 @@ Rules:
 - Never edit `.lyra` tickets/state, a worker's worktree, or another run's files directly.
 - Workers report through `lyra_progress`, `lyra_discover`, and `lyra_finish`; non-OMP workers write
   `RESULT.md` in their worker directory.
-- `lyra-merge` owns merges; `lyra_control(close)` owns worktree cleanup.
+- `lyra_gate_resolve --action approve-merge` owns merging; `lyra_control` action `close` owns worktree cleanup.
 
 ## Debug reference
 

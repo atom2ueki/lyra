@@ -2,6 +2,7 @@
 // The OMP adapter never reads or writes Lyra state directly; every operation crosses this seam.
 
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_TIMEOUT_MS = 120_000;
@@ -197,7 +198,7 @@ export class LyraClient {
           return append;
         }
         const remaining = MAX_OUTPUT_BYTES - append.length;
-        const text = chunk.toString("utf8");
+        const text = typeof chunk === "string" ? chunk : chunk.toString("utf8");
         if (text.length > remaining) truncated = true;
         return append + text.slice(0, remaining);
       };
@@ -215,6 +216,8 @@ export class LyraClient {
       child.stdin?.on("error", () => {
         // A failed write means the child already exited; the close/error path owns the result.
       });
+      child.stdout?.setEncoding("utf8");
+      child.stderr?.setEncoding("utf8");
       child.stdout?.on("data", (chunk) => {
         stdout = collect(chunk, stdout);
       });
@@ -222,7 +225,7 @@ export class LyraClient {
         stderr = collect(chunk, stderr);
       });
       child.on("error", (cause) => {
-        if (cause.code === "ENOENT") {
+        if (cause.code === "ENOENT" && !existsSync(this.#bin)) {
           finish(
             new LyraCliError(
               "missing_binary",
@@ -231,6 +234,16 @@ export class LyraClient {
                 next: "Install with `curl -fsSL https://raw.githubusercontent.com/atom2ueki/lyra/main/install.sh | sh` or set LYRA_BIN.",
                 cause,
               },
+            ),
+          );
+          return;
+        }
+        if (cause.code === "ENOENT") {
+          finish(
+            new LyraCliError(
+              "invalid_cwd",
+              `Cannot start lyra in ${options.cwd ?? process.cwd()}`,
+              { next: "Pass an existing cwd or clear the session cwd.", cause },
             ),
           );
           return;

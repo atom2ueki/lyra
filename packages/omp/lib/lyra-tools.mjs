@@ -96,6 +96,7 @@ function nextFromRun(run) {
   if (run.tickets.some((ticket) => ticket.needsInput)) return "resolve_input";
   if (hasGate(run)) return "review";
   if (["running", "starting"].includes(run.status)) return "wait";
+  if (run.status === "planned") return "start";
   if (run.tickets.some((ticket) => ["running", "starting"].includes(ticket.status))) return "wait";
   if (run.status === "done") return "done";
   if (run.status === "blocked") return "blocked";
@@ -508,6 +509,10 @@ export function registerLyraTools(pi, client) {
             ? `Diff: ${gate.diffStat.files} files, +${gate.diffStat.insertions}, -${gate.diffStat.deletions}`
             : "Diff: unknown",
           gate.phase ? `Phase: ${gate.phase}` : "",
+          Number.isInteger(gate.attempt) ? `Attempt: ${gate.attempt}` : "",
+          (gate.artifacts ?? []).length
+            ? `Artifacts: ${gate.artifacts.join(", ")}`
+            : "",
           gate.error ? `Error: ${shorten(gate.error, 240)}` : "",
           `Next: call ask with a form, then lyra_gate_resolve`,
         ]
@@ -559,7 +564,10 @@ export function registerLyraTools(pi, client) {
         ];
         if (params.note?.trim()) args.push("--note", params.note.trim());
         if (params.runId) args.push("--run", params.runId);
-        const resolution = await client.json(args, options(params, ctx, signal));
+        const resolution = await client.json(args, {
+          ...options(params, ctx, signal),
+          timeoutMs: 120_000,
+        });
         return success(
           `${resolution.ticketId} ${resolution.action}: ${resolution.ticketStatus} (run ${resolution.runStatus})`,
           { action: "gate_resolve", resolution },

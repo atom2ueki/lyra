@@ -481,6 +481,8 @@ test("skill template carries the gate id, actions, and no auto-resolution", asyn
   assert.match(skill, /value="approve-no-merge"/);
   assert.match(skill, /If `ask` is unavailable/);
   assert.match(skill, /Never retry the old id/);
+  assert.doesNotMatch(skill, /type="radio"[^>]*checked/);
+  assert.match(skill, /ask timed out, has no action, or was cancelled/);
 });
 
 test("status surfaces graph errors from a nonzero JSON status", async () => {
