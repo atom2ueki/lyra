@@ -1,6 +1,6 @@
 {
   "name": "@atom2ueki/lyra-omp",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "private": true,
   "type": "module",
   "description": "OMP adapter for Lyra — typed lead-agent tools, /lyra command, and worker skill",

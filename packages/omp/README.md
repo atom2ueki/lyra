@@ -20,8 +20,10 @@ The lead agent uses eight domain tools; none accepts a raw CLI argument array:
 
 `lyra_gate` does not open UI. When a gate is reported, the `lyra` skill tells the agent to call the
 native `ask` tool with a form, then call `lyra_gate_resolve` with the returned `gate_id`. The form
-owns presentation; Lyra owns the gate and merge state. If `ask` is unavailable, the agent reports
-the gate summary and board URL instead of resolving.
+owns presentation; Lyra owns the gate and merge state. The form preselects no action: an `ask`
+timeout or cancellation has no action and must not be resolved. If `ask` is unavailable, the agent
+reports the gate summary, allowed actions, and board URL instead of resolving. The board and CLI
+remain the fallback; there is no out-of-band notification yet.
 
 Install the core CLI first (`cd rust && cargo install --path .`), or set `LYRA_BIN` to an absolute
 command:
@@ -31,6 +33,7 @@ command:
 cd rust && cargo install --path .
 cd .. && omp plugin link ./packages/omp
 # restart omp or /reload-plugins
+omp plugin list --json | jq '.npm[] | select(.name == "@atom2ueki/lyra-omp")'
 ```
 
 `/lyra <command>` is a human/debug escape hatch that runs the CLI directly. Agents should use the

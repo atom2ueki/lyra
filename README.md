@@ -115,13 +115,21 @@ The typed lead-agent surface lives in `packages/omp`. It exposes status, tickets
 gate read/resolve, and run control; it never owns Lyra state.
 
 ```sh
+cd rust && cargo install --path .
+cd .. && omp plugin link ./packages/omp
+# restart omp or /reload-plugins
 (cd packages/omp && npm test)
-omp plugin link ./packages/omp
 ```
 
 When `lyra_wait` reports a gate, the agent calls `lyra_gate`, asks the user with OMP's native
-`ask` form, then calls `lyra_gate_resolve` with the returned gate id. `lyra approve` / `lyra reject`
-remain human/debug commands.
+`ask` form, then calls `lyra_gate_resolve` with the returned gate id. The form has no
+preselected action: an `ask` timeout or cancellation has no action and must not be resolved.
+`lyra approve` / `lyra reject` remain human/debug commands. If `ask` is unavailable, the agent
+reports the gate summary, allowed actions, and the board URL; the board and CLI remain the
+fallback. There is no out-of-band notification yet.
+
+The dogfood transcript and boundary evidence are in
+[`docs/evidence/omp-review-2026-11-29.md`](docs/evidence/omp-review-2026-11-29.md).
 
 ## Worker contract
 
