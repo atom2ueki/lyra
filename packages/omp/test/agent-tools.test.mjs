@@ -90,6 +90,10 @@ case "$1 $2" in
     printf '%s\\n' '{"id":"T-001","subject":"New subject","prompt":"Do it better","status":"todo","priority":4,"blockedBy":["T-002"],"labels":["backend"],"attempts":0}'
     ;;
   "wait --json")
+    if [ "\${MOCK_WAIT_GATE:-0}" = "1" ]; then
+      printf '%s' '{"runId":"run-1","status":"awaiting","revision":2,"timedOut":false,"tickets":[{"id":"QuietHarbor","status":"awaiting_review","phase":"awaiting_review","needsInput":false}]}'
+      exit 0
+    fi
     if [ "\${MOCK_WAIT_SLEEP:-0}" = "1" ]; then
       printf '%s' "$$" > "$MOCK_PID"
       exec sleep 30
@@ -489,6 +493,21 @@ test("status surfaces graph errors from a nonzero JSON status", async () => {
     assert.equal(result.details.errors.length, 1);
   } finally {
     delete process.env.MOCK_STATUS_ERRORS;
+    await rm(s.dir, { recursive: true, force: true });
+  }
+});
+
+test("wait names gate tickets and returns their ids", async () => {
+  const s = await setup();
+  try {
+    process.env.MOCK_WAIT_GATE = "1";
+    const result = await call(s.tools.get("lyra_wait"), { runId: "run-1", timeoutMs: 50 });
+    assert.equal(result.isError, undefined);
+    assert.match(result.content[0].text, /Gates: QuietHarbor — call lyra_gate/);
+    assert.deepEqual(result.details.gates, ["QuietHarbor"]);
+    assert.equal(result.details.next, "review");
+  } finally {
+    delete process.env.MOCK_WAIT_GATE;
     await rm(s.dir, { recursive: true, force: true });
   }
 });

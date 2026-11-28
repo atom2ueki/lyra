@@ -202,7 +202,6 @@ export function registerLyraTools(pi, client) {
         "list = compact ticket list; show = one full ticket; update = edit a todo/failed ticket.",
       ),
       ticketId: z.string().optional().describe("Required when action is show or update."),
-      details: z.boolean().optional().describe("Include lastError and attempts in a list."),
       subject: z.string().optional().describe("Update: new subject."),
       prompt: z.string().optional().describe("Update: new prompt."),
       acceptance: z
@@ -295,7 +294,6 @@ export function registerLyraTools(pi, client) {
           return success(summary, { action: "show", ticket });
         }
         const args = ["tickets", "list", "--json"];
-        if (params.details) args.push("--details");
         const tickets = await client.json(args, call);
         const ready = tickets.filter((ticket) => ticket.ready);
         const summary = `${tickets.length} tickets, ${ready.length} ready\n${summarizeTickets(tickets)}`;
@@ -453,9 +451,11 @@ export function registerLyraTools(pi, client) {
         }
         const next = nextFromRun(last);
         const needsInput = last.tickets?.find((ticket) => ticket.needsInput);
-        const gates = (last.tickets ?? []).filter((ticket) =>
-          ["awaiting_plan", "awaiting_review"].includes(ticket.status),
-        );
+        const gates = (last.tickets ?? [])
+          .filter((ticket) =>
+            ["awaiting_plan", "awaiting_review"].includes(ticket.status),
+          )
+          .map((ticket) => ticket.id);
         const summary = [
           `Run ${last.runId} [${last.status}] revision ${last.revision}${last.timedOut ? " (timed out)" : ""}`,
           summarizeRun(last),

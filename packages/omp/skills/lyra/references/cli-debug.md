@@ -15,8 +15,8 @@ lyra tickets update QuietHarbor --json [--subject T] [--prompt T] [--priority 0.
 lyra start --json --concise [--ticket ID]... [--tickets ID,ID] [--max-parallel N] [--dry-run]
 lyra wait --run RUN --json --concise [--after-revision N] [--timeout-ms 30000]
 lyra report --run RUN --json --concise
-lyra gate show QUIETHARBOR --run RUN --json
-lyra gate resolve QUIETHARBOR --action approve-merge --gate-id ID --run RUN --json
+lyra gate show QuietHarbor --run RUN --json
+lyra gate resolve QuietHarbor --action approve-merge --gate-id ID --run RUN --json
 lyra stop --run RUN --json --concise
 lyra close --run RUN --json --concise
 lyra monitor --run RUN --timeout-ms N   # interactive lifecycle action
