@@ -513,3 +513,14 @@ test("wait names gate tickets and returns their ids", async () => {
     await rm(s.dir, { recursive: true, force: true });
   }
 });
+
+test("an invalid cwd is reported as invalid_cwd, not a missing binary", async () => {
+  const s = await setup();
+  try {
+    const result = await call(s.tools.get("lyra_status"), { cwd: "/definitely/not/a/lyra/project" });
+    assert.equal(result.isError, true);
+    assert.equal(result.details.code, "invalid_cwd");
+  } finally {
+    await rm(s.dir, { recursive: true, force: true });
+  }
+});

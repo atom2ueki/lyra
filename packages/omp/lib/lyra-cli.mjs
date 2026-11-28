@@ -225,7 +225,7 @@ export class LyraClient {
         stderr = collect(chunk, stderr);
       });
       child.on("error", (cause) => {
-        if (cause.code === "ENOENT" && !existsSync(this.#bin)) {
+        if (cause.code === "ENOENT" && existsSync(cwd ?? process.cwd())) {
           finish(
             new LyraCliError(
               "missing_binary",
@@ -242,7 +242,7 @@ export class LyraClient {
           finish(
             new LyraCliError(
               "invalid_cwd",
-              `Cannot start lyra in ${options.cwd ?? process.cwd()}`,
+              `Cannot start lyra in ${cwd ?? process.cwd()}`,
               { next: "Pass an existing cwd or clear the session cwd.", cause },
             ),
           );
