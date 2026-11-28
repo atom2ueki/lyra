@@ -159,16 +159,18 @@ export function registerLyraTools(pi, client) {
         const ready = status.graph?.ready ?? [];
         const blocked = status.graph?.blocked ?? [];
         const errors = status.graph?.errors ?? [];
-        const gates = (status.run?.tickets ?? []).filter((ticket) =>
-          ["awaiting_plan", "awaiting_review"].includes(ticket.status),
-        );
+        const gates = (status.run?.tickets ?? [])
+          .filter((ticket) =>
+            ["awaiting_plan", "awaiting_review"].includes(ticket.status),
+          )
+          .map((ticket) => ticket.id);
         const next = params.runId ? nextForGraph(status.graph, status.run) : status.next;
         const summary = [
           `Project ${status.projectId}: ${status.graph?.total ?? 0} tickets, ${ready.length} ready, ${blocked.length} blocked`,
           ready.length ? `Ready:\n${summarizeTickets(ready)}` : "Ready: none",
           summarizeRun(status.run),
           errors.length ? `Graph errors: ${errors.map((error) => shorten(error, 200)).join("; ")}` : "",
-          gates.length ? `Gates: ${gates.map((ticket) => ticket.id).join(", ")} — call lyra_gate` : "",
+          gates.length ? `Gates: ${gates.join(", ")} — call lyra_gate` : "",
           `Next: ${next}`,
         ]
           .filter(Boolean)
@@ -217,7 +219,7 @@ export function registerLyraTools(pi, client) {
         .array(z.string())
         .optional()
         .describe("Update: replaces the whole label list; an empty array clears it."),
-      harness: z.string().optional().describe("Update: move the ticket to another registered harness."),
+      harness: z.string().optional().describe("Legacy optional field; 0.7 selects workers from lyra.toml."),
     }),
     approval: WRITE,
     async execute(_id, params, signal, onUpdate, ctx) {
@@ -460,7 +462,7 @@ export function registerLyraTools(pi, client) {
           needsInput
             ? `Needs input: ${needsInput.id} — ${shorten(needsInput.summary ?? "", 240)}`
             : "",
-          gates.length ? `Gates: ${gates.map((ticket) => ticket.id).join(", ")} — call lyra_gate` : "",
+          gates.length ? `Gates: ${gates.join(", ")} — call lyra_gate` : "",
           `Next: ${next}`,
         ]
           .filter(Boolean)

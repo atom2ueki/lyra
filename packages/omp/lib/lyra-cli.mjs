@@ -106,13 +106,20 @@ export class LyraClient {
         timeoutMs: 5_000,
       })
         .then(() => true)
-        .catch(() => {
+        .catch((error) => {
+          this.#gateCompat = undefined;
+          if (
+            error instanceof LyraCliError &&
+            ["missing_binary", "timeout", "aborted", "spawn_failed"].includes(error.code)
+          ) {
+            throw error;
+          }
           throw new LyraCliError(
             "gate_unavailable",
             "This lyra binary does not support gate commands",
             {
               next: "Upgrade Lyra to a build with `lyra gate show/resolve`.",
-              exitCode: 1,
+              cause: error,
             },
           );
         });
